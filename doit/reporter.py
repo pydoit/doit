@@ -23,6 +23,7 @@ class ConsoleReporter:
         self.failures = []
         self.runtime_errors = []
         self.failure_verbosity = options.get('failure_verbosity', 0)
+        self.show_action = options.get('show_action', False)
         self.outstream = outstream
 
     def write(self, text):
@@ -43,6 +44,11 @@ class ConsoleReporter:
         # ignore private/hidden tasks (tasks that start with an underscore)
         if task.actions and (task.name[0] != '_'):
             self.write('.  %s\n' % task.title())
+
+    def execute_action(self, task, action):
+        """called before each action (or teardown action) is executed"""
+        if self.show_action and task.name[0] != '_':
+            self.write(' +  %s\n' % action.title())
 
     def add_failure(self, task, fail: BaseFail):
         """called when execution finishes with a failure"""
@@ -139,7 +145,7 @@ class ZeroReporter(ConsoleReporter):
         """over-write base to do nothing"""
         pass
 
-    get_status = execute_task = add_failure = add_success \
+    get_status = execute_task = execute_action = add_failure = add_success \
         = skip_uptodate = skip_ignore = teardown_task = complete_run \
         = _just_pass
 
@@ -241,6 +247,10 @@ class JsonReporter:
     def execute_task(self, task):
         """called when execution starts"""
         self.t_results[task.name].start()
+
+    def execute_action(self, task, action):
+        """called before each action is executed"""
+        pass
 
     def add_failure(self, task, exception):
         """called when execution finishes with a failure"""

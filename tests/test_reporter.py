@@ -349,3 +349,45 @@ class TestJsonReporter(unittest.TestCase):
         self.assertEqual(expected[got['tasks'][0]['name']], got['tasks'][0]['result'])
         self.assertEqual("info that doesnt belong to any task...", got['out'])
         self.assertEqual("something on err", got['err'])
+
+
+class TestReporterExecuteAction(unittest.TestCase):
+    """execute_action() is called before each action (`--show-action`)"""
+
+    def _task(self, name='t1'):
+        return Task(name, ["echo hi"])
+
+    def test_console_off_by_default(self):
+        rep = reporter.ConsoleReporter(StringIO(), {})
+        task = self._task()
+        rep.execute_action(task, task.actions[0])
+        self.assertEqual("", rep.outstream.getvalue())
+
+    def test_console_show_action(self):
+        rep = reporter.ConsoleReporter(StringIO(), {'show_action': True})
+        task = self._task()
+        rep.execute_action(task, task.actions[0])
+        self.assertEqual(" +  echo hi\n", rep.outstream.getvalue())
+
+    def test_console_hidden_task(self):
+        rep = reporter.ConsoleReporter(StringIO(), {'show_action': True})
+        task = self._task('_hidden')
+        rep.execute_action(task, task.actions[0])
+        self.assertEqual("", rep.outstream.getvalue())
+
+    def test_zero_and_error_only(self):
+        for rep_cls in (reporter.ZeroReporter, reporter.ErrorOnlyReporter):
+            rep = rep_cls(StringIO(), {'show_action': True})
+            task = self._task()
+            rep.execute_action(task, task.actions[0])
+            self.assertEqual("", rep.outstream.getvalue())
+
+    def test_json(self):
+        output = StringIO()
+        rep = reporter.JsonReporter(output)
+        try:
+            task = self._task()
+            rep.execute_action(task, task.actions[0])
+        finally:
+            rep.complete_run()
+        self.assertEqual([], json.loads(output.getvalue())['tasks'])

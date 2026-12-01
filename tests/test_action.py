@@ -1026,3 +1026,71 @@ class TestCreateAction(unittest.TestCase):
             action.create_action(True, self.mytask, 'clean')
         self.assertIn(expected, str(cm.exception))
 
+
+
+class TestActionTitle(unittest.TestCase):
+    """title() describes the action, used by `--show-action`"""
+
+    def test_base_action_uses_str(self):
+        class MyAction(action.BaseAction):
+            def __str__(self):
+                return 'my action'
+        self.assertEqual('my action', MyAction().title())
+
+    def test_cmd_str(self):
+        my_action = action.CmdAction("echo hello")
+        self.assertEqual("echo hello", my_action.title())
+
+    def test_cmd_str_expanded(self):
+        task = Task('t1', ["cat %(dependencies)s > %(targets)s"],
+                    file_dep=['in.txt'], targets=['out.txt'])
+        task.init_options()  # done by Task.execute() before any action
+        self.assertEqual("cat in.txt > out.txt", task.actions[0].title())
+
+    def test_cmd_str_expand_error_shows_raw(self):
+        # error is reported on execution, title must not raise
+        task = Task('t1', ["echo %(no_such_key)s"])
+        self.assertEqual("echo %(no_such_key)s", task.actions[0].title())
+
+    def test_cmd_list(self):
+        my_action = action.CmdAction(
+            ['echo', 'two words', PurePath('a/b')], shell=False)
+        self.assertEqual("echo 'two words' a/b", my_action.title())
+
+    def test_cmd_callable_is_not_called(self):
+        calls = []
+        def make_cmd(name, loud=False):
+            calls.append(name)
+            return 'echo %s' % name
+        my_action = action.CmdAction((make_cmd, ['x'], {'loud': True}))
+        self.assertEqual("Cmd: make_cmd('x', loud=True)", my_action.title())
+        self.assertEqual([], calls)
+
+    def test_cmd_callable_invalid_tuple_does_not_raise(self):
+        # (callable, args) without kwargs fails on execution, not on title
+        def make_cmd(name):
+            return 'echo %s' % name
+        my_action = action.CmdAction((make_cmd, ['x']))
+        self.assertTrue(my_action.title().startswith('Cmd: '))
+        self.assertIsInstance(my_action.execute(), TaskError)
+
+    def test_python(self):
+        def build(fmt, *, clean=False):
+            pass
+        my_action = action.PythonAction(build, args=('html',),
+                                        kwargs={'clean': True})
+        self.assertEqual("build('html', clean=True)", my_action.title())
+
+    def test_python_no_args(self):
+        def build():
+            pass
+        self.assertEqual("build()", action.PythonAction(build).title())
+
+    def test_python_callable_object(self):
+        class Builder:
+            def __call__(self):
+                pass
+            def __repr__(self):
+                return '<Builder>'
+        self.assertEqual("<Builder>()",
+                         action.PythonAction(Builder()).title())

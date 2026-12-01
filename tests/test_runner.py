@@ -963,3 +963,82 @@ class TestMThreadRunner_available(unittest.TestCase):
     def test_MThreadRunner_available(self):
         self.assertTrue(runner.MThreadRunner.available())
 
+
+
+# ---------------------------------------------------------------------------
+# execute_action (--show-action)
+# ---------------------------------------------------------------------------
+
+class ActionReporter(FakeReporter):
+    """FakeReporter that also logs execute_action()"""
+    def execute_action(self, task, action):
+        self.log.append(('action', task.name, action.title()))
+
+
+class TestRunnerReportsAction(DepManagerMixin, unittest.TestCase):
+
+    def test_actions_and_teardown(self):
+        def do_nothing(): pass
+        t1 = Task('t1', [(my_print, ['a'])], teardown=[do_nothing])
+        reporter = ActionReporter()
+        my_runner = runner.Runner(self.dep_manager, reporter)
+        my_runner.run_all(TaskDispatcher({'t1': t1}, [], ['t1']))
+        actions = [e for e in reporter.log if e[0] == 'action']
+        self.assertEqual([('action', 't1', "my_print('a')"),
+                          ('action', 't1', 'do_nothing()')], actions)
+        # action is reported after its task, teardown after 'teardown'
+        names = [e[0] for e in reporter.log]
+        self.assertLess(names.index('execute'), names.index('action'))
+        self.assertEqual('action', names[names.index('teardown') + 1])
+
+    def test_reporter_without_execute_action(self):
+        t1 = Task('t1', [(my_print, ['a'])])
+        reporter = FakeReporter()
+        my_runner = runner.Runner(self.dep_manager, reporter)
+        self.assertEqual(0, my_runner.run_all(
+            TaskDispatcher({'t1': t1}, [], ['t1'])))
+
+
+@unittest.skipIf(not runner.MRunner.available(), 'MRunner not available')
+class TestMReporterExecuteAction(unittest.TestCase):
+    class MyRunner(object):
+        def __init__(self):
+            self.result_q = Queue()
+
+    def test_sends_title(self):
+        fake_runner = TestMReporter.MyRunner()
+        mp_reporter = runner.MReporter(fake_runner, ActionReporter)
+        t1 = Task("t1", ["echo x"])
+        mp_reporter.execute_action(t1, t1.actions[0])
+        got = fake_runner.result_q.get(True, 2)
+        self.assertEqual({'name': 't1', 'reporter': 'execute_action',
+                          'action_title': 'echo x'}, got)
+
+    def test_reporter_without_execute_action(self):
+        fake_runner = TestMReporter.MyRunner()
+        mp_reporter = runner.MReporter(fake_runner, FakeReporter)
+        t1 = Task("t1", ["echo x"])
+        mp_reporter.execute_action(t1, t1.actions[0])
+        self.assertTrue(fake_runner.result_q.empty())
+
+
+class TestMRunnerReportsAction(DepManagerMixin, unittest.TestCase):
+    """--show-action with parallel runners"""
+
+    def _run(self, runner_class):
+        t1 = Task('t1', [(my_print, ['a']), (my_print, ['b'])])
+        reporter = ActionReporter()
+        my_runner = runner_class(self.dep_manager, reporter, num_process=2)
+        my_runner.run_all(TaskDispatcher({'t1': t1}, [], ['t1']))
+        return [e for e in reporter.log if e[0] == 'action']
+
+    @unittest.skipIf(not runner.MRunner.available(), 'MRunner not available')
+    def test_process(self):
+        self.assertEqual([('action', 't1', "my_print('a')"),
+                          ('action', 't1', "my_print('b')")],
+                         self._run(runner.MRunner))
+
+    def test_thread(self):
+        self.assertEqual([('action', 't1', "my_print('a')"),
+                          ('action', 't1', "my_print('b')")],
+                         self._run(runner.MThreadRunner))

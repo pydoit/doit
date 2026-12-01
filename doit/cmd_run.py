@@ -140,6 +140,16 @@ opt_report_failure_verbosity = {
 """
 }
 
+opt_show_action = {
+    'name': 'show_action',
+    'short': '',
+    'long': 'show-action',
+    'type': bool,
+    'default': False,
+    'help': ("print each action (command line or python call) before "
+             "executing it [default: %(default)s]"),
+}
+
 
 class Run(DoitCmdBase):
     doc_purpose = "run tasks"
@@ -150,7 +160,8 @@ class Run(DoitCmdBase):
     cmd_options = (opt_always, opt_continue, opt_verbosity,
                    opt_reporter, opt_outfile, opt_num_process,
                    opt_parallel_type, opt_pdb, opt_single,
-                   opt_auto_delayed_regex, opt_report_failure_verbosity)
+                   opt_auto_delayed_regex, opt_report_failure_verbosity,
+                   opt_show_action)
 
 
     def __init__(self, **kwargs):
@@ -190,7 +201,7 @@ class Run(DoitCmdBase):
                  verbosity=None, always=False, continue_=False,
                  reporter='console', num_process=0, par_type='process',
                  single=False, auto_delayed_regex=False, force_verbosity=False,
-                 failure_verbosity=0, pdb=False):
+                 failure_verbosity=0, pdb=False, show_action=False):
         """
         @param reporter:
                (str) one of provided reporters or ...
@@ -235,7 +246,8 @@ class Run(DoitCmdBase):
         try:
             if isinstance(reporter_cls, type):
                 reporter_obj = reporter_cls(
-                    outstream, {'failure_verbosity': failure_verbosity})
+                    outstream, {'failure_verbosity': failure_verbosity,
+                                'show_action': show_action})
             else:  # also accepts reporter instances
                 reporter_obj = reporter_cls
 

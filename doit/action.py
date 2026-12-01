@@ -3,6 +3,7 @@
 
 import os
 import sys
+import shlex
 import subprocess
 import io
 from io import StringIO
@@ -23,12 +24,27 @@ def normalize_callable(ref):
     return [ref, (), {}]
 
 
+def _callable_title(ref, args, kwargs):
+    """describe a call as ``name(arg, key=value)`` without executing it"""
+    name = getattr(ref, '__name__', None) or repr(ref)
+    params = [repr(arg) for arg in args]
+    params.extend('%s=%r' % (key, val) for key, val in kwargs.items())
+    return '%s(%s)' % (name, ', '.join(params))
+
+
 # Actions
 class BaseAction:
     """Base class for all actions"""
 
     # must implement:
     # def execute(self, out=None, err=None)
+
+    def title(self):
+        """Short description of the action, displayed by `--show-action`.
+
+        Sub-classes may override it to customize what is displayed.
+        """
+        return str(self)
 
     @staticmethod
     def _prepare_kwargs(task, func, args, kwargs):
@@ -326,8 +342,28 @@ class CmdAction(BaseAction):
             assert self.STRING_FORMAT == 'both'
             return action.format(**subs_dict) % subs_dict
 
+    def title(self):
+        """The command line that will be executed.
+
+        A callable that generates the command is described, not called,
+        so displaying it never runs user code an extra time.
+        """
+        if not isinstance(self._action, (str, list)):
+            try:
+                ref, args, kwargs = normalize_callable(self._action)
+                return 'Cmd: %s' % _callable_title(ref, args, kwargs)
+            except Exception:  # invalid action, reported on execution
+                return str(self)
+        try:
+            action = self.expand_action()
+        except Exception:  # error is reported when the action is executed
+            action = self._action
+        if isinstance(action, list):
+            return shlex.join(str(element) for element in action)
+        return action
+
     def __str__(self):
-        return "Cmd: %s" % self._action
+        return "Cmd: %s" % (self._action,)
 
     def __repr__(self):
         return "<CmdAction: '%s'>" % str(self._action)
@@ -514,6 +550,14 @@ class PythonAction(BaseAction):
                              "returned %s (%s)" %
                              (self.py_callable, returned_value,
                               type(returned_value)))
+
+    def title(self):
+        """The python call that will be executed, e.g. ``build('docs')``.
+
+        Only the arguments given on the task definition are shown,
+        not the ones doit adds (like ``targets`` or ``task``).
+        """
+        return _callable_title(self.py_callable, self.args, self.kwargs)
 
     def __str__(self):
         # get object description excluding runtime memory address
