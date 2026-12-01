@@ -14,6 +14,15 @@ from .action import create_action, PythonAction
 from .dependency import UptodateCalculator
 
 
+def _get_report_action(reporter):
+    """reporter's `execute_action` method, None if not available.
+
+    Custom reporters written before `execute_action` was added
+    do not implement it.
+    """
+    return getattr(reporter, 'execute_action', None)
+
+
 def first_line(doc):
     """extract first non-blank line from text, to extract docstring title"""
     if doc is not None:
@@ -462,14 +471,19 @@ class Task:
     def overwrite_verbosity(self, stream):
         self.verbosity = stream.effective_verbosity(self.verbosity)
 
-    def execute(self, stream):
+    def execute(self, stream, reporter=None):
         """Executes the task.
+        @param reporter: if given, its `execute_action()` is called
+                         before each action
         @return failure: see CmdAction.execute
         """
         self.executed = True
         self.init_options()
         task_stdout, task_stderr = stream._get_out_err(self.verbosity)
+        report_action = _get_report_action(reporter)
         for action in self.actions:
+            if report_action:
+                report_action(self, action)
             action_return = action.execute(task_stdout, task_stderr)
             if isinstance(action_return, BaseFail):
                 return action_return
@@ -477,12 +491,16 @@ class Task:
             self.values.update(action.values)
 
 
-    def execute_teardown(self, stream):
+    def execute_teardown(self, stream, reporter=None):
         """Executes task's teardown
+        @param reporter: see `execute()`
         @return failure: see CmdAction.execute
         """
         task_stdout, task_stderr = stream._get_out_err(self.verbosity)
+        report_action = _get_report_action(reporter)
         for action in self.teardown:
+            if report_action:
+                report_action(self, action)
             action_return = action.execute(task_stdout, task_stderr)
             if isinstance(action_return, BaseFail):
                 return action_return

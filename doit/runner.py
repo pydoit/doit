@@ -187,7 +187,7 @@ class Runner():
 
         # finally execute it!
         self.reporter.execute_task(task)
-        return task.execute(self.stream)
+        return task.execute(self.stream, self.reporter)
 
 
     def process_task_result(self, node, base_fail):
@@ -239,7 +239,7 @@ class Runner():
         """run teardown from all tasks"""
         for task in reversed(self.teardown_list):
             self.reporter.teardown_task(task)
-            result = task.execute_teardown(self.stream)
+            result = task.execute_teardown(self.stream, self.reporter)
             if result:
                 msg = "ERROR: task '%s' teardown action" % task.name
                 error = SetupError(msg, result)
@@ -332,9 +332,31 @@ class MReporter:
             })
         return rep_method
 
+    def execute_action(self, task, action):
+        """send the action title, action objects might not be picklable"""
+        if not hasattr(self.reporter_cls, 'execute_action'):
+            return
+        self.runner.result_q.put({
+            'name': task.name,
+            'reporter': 'execute_action',
+            'action_title': action.title(),
+        })
+
     def complete_run(self):
         """ignore this on MReporter"""
         pass
+
+
+class _ActionTitle:
+    """stand-in for an action executed in a sub-process"""
+    def __init__(self, title):
+        self._title = title
+
+    def title(self):
+        return self._title
+
+    def __str__(self):
+        return self._title
 
 
 class MRunner(Runner):
@@ -450,6 +472,14 @@ class MRunner(Runner):
             proc_list.append(process)
         return proc_list
 
+    def _report_from_child(self, task, result):
+        """call reporter method requested by a sub-process (MReporter)"""
+        method = getattr(self.reporter, result['reporter'])
+        if 'action_title' in result:
+            method(task, _ActionTitle(result['action_title']))
+        else:
+            method(task)
+
     def _process_result(self, node, task, result):
         """process result received from sub-process"""
         base_fail = result.get('failure')
@@ -483,7 +513,7 @@ class MRunner(Runner):
                 node = task_dispatcher.nodes[result['name']]
                 task = node.task
                 if 'reporter' in result:
-                    getattr(self.reporter, result['reporter'])(task)
+                    self._report_from_child(task, result)
                     continue
                 self._process_result(node, task, result)
 
@@ -514,7 +544,7 @@ class MRunner(Runner):
             result = result_q.get()
             assert 'reporter' in result
             task = task_dispatcher.tasks[result['name']]
-            getattr(self.reporter, result['reporter'])(task)
+            self._report_from_child(task, result)
 
 
     def execute_task_subprocess(self, job_q, result_q, reporter_class):

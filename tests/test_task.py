@@ -705,3 +705,45 @@ class TestResultDep(DepManagerMixin, unittest.TestCase):
                          self.dep_manager.get_status(
                              tasks['t1'], tasks).status)
 
+
+
+class TestTaskExecuteReportsAction(unittest.TestCase):
+    """reporter.execute_action() is called before each action"""
+
+    class ActionLogReporter:
+        def __init__(self, log):
+            self.log = log
+        def execute_action(self, task, action):
+            self.log.append(('report', task.name, action.title()))
+
+    def test_actions_and_teardown(self):
+        log = []
+        def py_fn(x):
+            log.append(('run', x))
+        t1 = task.Task('t1', [(py_fn, [1]), (py_fn, [2])],
+                       teardown=[(py_fn, [3])])
+        rep = self.ActionLogReporter(log)
+        self.assertIsNone(t1.execute(Stream(0), rep))
+        self.assertIsNone(t1.execute_teardown(Stream(0), rep))
+        self.assertEqual([('report', 't1', 'py_fn(1)'), ('run', 1),
+                          ('report', 't1', 'py_fn(2)'), ('run', 2),
+                          ('report', 't1', 'py_fn(3)'), ('run', 3)], log)
+
+    def test_stops_after_failure(self):
+        log = []
+        def fail():
+            return False
+        def not_run():
+            log.append('not_run')
+        t1 = task.Task('t1', [fail, not_run])
+        t1.execute(Stream(0), self.ActionLogReporter(log))
+        self.assertEqual([('report', 't1', 'fail()')], log)
+
+    def test_reporter_without_execute_action(self):
+        # custom reporters written before execute_action existed still work
+        log = []
+        t1 = task.Task('t1', [(lambda: log.append('run'))],
+                       teardown=[(lambda: log.append('teardown'))])
+        t1.execute(Stream(0), object())
+        t1.execute_teardown(Stream(0), object())
+        self.assertEqual(['run', 'teardown'], log)

@@ -205,3 +205,17 @@ class TestCmdRunOptions(DepfileNameMixin, unittest.TestCase):
         finally:
             if os.path.exists('test.out'):
                 os.remove('test.out')
+
+    def test_show_action(self):
+        output = StringIO()
+        cmd_run = CmdFactory(Run, backend='dbm', dep_file=self.depfile_name,
+                             task_list=[Task('t1', ['echo hi'])])
+        cmd_run._execute(output, show_action=True)
+        self.assertEqual(".  t1\n +  echo hi\n", output.getvalue())
+
+    def test_show_action_default_off(self):
+        output = StringIO()
+        cmd_run = CmdFactory(Run, backend='dbm', dep_file=self.depfile_name,
+                             task_list=[Task('t1', ['echo hi'])])
+        cmd_run._execute(output)
+        self.assertEqual(".  t1\n", output.getvalue())
