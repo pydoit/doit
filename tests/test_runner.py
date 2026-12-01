@@ -358,6 +358,18 @@ class RunnerRunTasksBase:
         my_runner.finish()
         self.assertEqual(('teardown', t1), self.reporter.log[-1])
 
+    def test_teardown_runs_once(self):
+        # each task's teardown is executed exactly once (#523)
+        t1 = Task('t1', [], teardown=[ok])
+        t2 = Task('t2', [], teardown=[ok])
+        t3 = Task('t3', [])
+        my_runner = self.runner_class(self.dep_manager, self.reporter)
+        my_runner.run_all(TaskDispatcher({'t1': t1, 't2': t2, 't3': t3}, [],
+                                         ['t1', 't2', 't3']))
+        teardowns = sorted(entry[1].name for entry in self.reporter.log
+                           if entry[0] == 'teardown')
+        self.assertEqual(['t1', 't2'], teardowns)
+
     # testing whole process/API
     def test_success(self):
         t1 = Task("t1", [(my_print, ["out a"])])
@@ -584,6 +596,22 @@ class TestRunnerRunTasks_MThread(RunnerRunTasksBase, DepManagerMixin,
 
 
 @unittest.skipIf(not runner.MRunner.available(), 'MRunner not available')
+class TestMThreadRunnerTeardown(DepManagerMixin, unittest.TestCase):
+    """teardown with several worker threads (#523)"""
+
+    def test_teardown_actions_run_once(self):
+        executed = []
+        def record(name):
+            executed.append(name)
+        tasks = {}
+        for name in ('t1', 't2', 't3'):
+            tasks[name] = Task(name, [], teardown=[(record, [name])])
+        my_runner = runner.MThreadRunner(self.dep_manager, FakeReporter(),
+                                         num_process=3)
+        my_runner.run_all(TaskDispatcher(tasks, [], list(tasks)))
+        self.assertEqual(['t1', 't2', 't3'], sorted(executed))
+
+
 class TestRunnerRunTasks_MRunner(RunnerRunTasksBase, DepManagerMixin,
                                  DepfileNameMixin, unittest.TestCase):
     runner_class = runner.MRunner

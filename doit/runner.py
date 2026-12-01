@@ -532,7 +532,11 @@ class MRunner(Runner):
                 job = job_q.get()
 
                 if job is None:
-                    self.teardown()
+                    # a sub-process runs teardown of tasks it executed.
+                    # threads share the runner (and its teardown_list)
+                    # with the main thread, that runs it on finish().
+                    if self.Child == Process:
+                        self.teardown()
                     return  # no more tasks to execute finish this process
 
                 # job is an incomplete Task obj when pickled, attrbiutes
