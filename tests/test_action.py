@@ -1,4 +1,5 @@
 import contextlib
+import gc
 import io
 import locale
 import os
@@ -9,6 +10,7 @@ import textwrap
 import time
 import unittest
 import unittest.mock
+import warnings
 from io import BytesIO, StringIO
 from pathlib import Path, PurePath
 from sys import executable
@@ -79,6 +81,31 @@ class TestCmdAction(unittest.TestCase):
         my_action = action.CmdAction("%s 1 2" % PROGRAM)
         my_action.execute()
         self.assertEqual({}, my_action.values)
+
+    def test_no_resource_warning(self):
+        # fix #520: CmdAction must close the subprocess pipes
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always", ResourceWarning)
+            my_action = action.CmdAction(PROGRAM)
+            self.assertIsNone(my_action.execute())
+            gc.collect()
+        res_warn = [x for x in w
+                    if issubclass(x.category, ResourceWarning)]
+        self.assertEqual([], res_warn)
+
+    def test_no_resource_warning_no_capture(self):
+        # fix #520: the devnull file must be closed too
+        # (task with io capture None)
+        task = Task(name='foo', actions=[PROGRAM], io={'capture': None})
+        task.init_options()
+        my_action = task.actions[0]
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always", ResourceWarning)
+            self.assertIsNone(my_action.execute())
+            gc.collect()
+        res_warn = [x for x in w
+                    if issubclass(x.category, ResourceWarning)]
+        self.assertEqual([], res_warn)
 
 
 class TestCmdActionParams(unittest.TestCase):
@@ -467,8 +494,11 @@ class TestCmd_print_process_output_line(unittest.TestCase):
 
     def test_unbuffered_env(self):
         my_action = action.CmdAction("", buffering=1)
-        proc_mock = Mock()
+        proc_mock = unittest.mock.MagicMock()
         proc_mock.configure_mock(returncode=0)
+        # execute() uses `with Popen(...)`, the mock must act
+        # as a context manager returning the mocked process
+        proc_mock.__enter__.return_value = proc_mock
         popen_mock = Mock(return_value=proc_mock)
         from doit.action import subprocess
         with unittest.mock.patch.object(subprocess, 'Popen', popen_mock):

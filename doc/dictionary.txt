@@ -160,6 +160,7 @@ RPMs
 RSS
 ReST
 Repology
+ResourceWarning
 S3
 SCons
 Scality
@@ -268,6 +269,7 @@ deps
 deserialize
 dev
 dev0
+devnull
 devops
 dict
 dict's

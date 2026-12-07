@@ -215,6 +215,7 @@ class CmdAction(BaseAction):
             env['PYTHONUNBUFFERED'] = '1'
 
         capture_io = self.task.io.capture if self.task else True
+        devnull = None
         if capture_io:
             p_out = p_err = subprocess.PIPE
         else:
@@ -222,36 +223,43 @@ class CmdAction(BaseAction):
                 p_out = out
                 p_err = err
             else:  # None
-                p_out = p_err = open(os.devnull, "w")
+                devnull = open(os.devnull, "w")
+                p_out = p_err = devnull
 
         # spawn task process
-        process = subprocess.Popen(
-            action,
-            shell=self.shell,
-            # bufsize=2, # ??? no effect use PYTHONUNBUFFERED instead
-            stdout=p_out,
-            stderr=p_err,
-            env=env,
-            **subprocess_pkwargs)
+        # `with` closes the pipes (and waits) when the block exits,
+        # the devnull file is closed in the `finally` below (fix #520)
+        try:
+            with subprocess.Popen(
+                    action,
+                    shell=self.shell,
+                    # bufsize=2, # ??? no effect use PYTHONUNBUFFERED instead
+                    stdout=p_out,
+                    stderr=p_err,
+                    env=env,
+                    **subprocess_pkwargs) as process:
 
-        if capture_io:
-            output = StringIO()
-            errput = StringIO()
-            t_out = Thread(target=self._print_process_output,
-                           args=(process, process.stdout, output, out))
-            t_err = Thread(target=self._print_process_output,
-                           args=(process, process.stderr, errput, err))
-            t_out.start()
-            t_err.start()
-            t_out.join()
-            t_err.join()
+                if capture_io:
+                    output = StringIO()
+                    errput = StringIO()
+                    t_out = Thread(target=self._print_process_output,
+                                   args=(process, process.stdout, output, out))
+                    t_err = Thread(target=self._print_process_output,
+                                   args=(process, process.stderr, errput, err))
+                    t_out.start()
+                    t_err.start()
+                    t_out.join()
+                    t_err.join()
 
-            self.out = output.getvalue()
-            self.err = errput.getvalue()
-            self.result = self.out + self.err
+                    self.out = output.getvalue()
+                    self.err = errput.getvalue()
+                    self.result = self.out + self.err
 
-        # make sure process really terminated
-        process.wait()
+                # make sure process really terminated
+                process.wait()
+        finally:
+            if devnull is not None:
+                devnull.close()
 
         # task error - based on:
         # http://www.gnu.org/software/bash/manual/bashref.html#Exit-Status
