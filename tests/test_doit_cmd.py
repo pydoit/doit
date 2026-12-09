@@ -59,6 +59,13 @@ class TestRun(unittest.TestCase):
         doit_cmd._CMDLINE_VARS = None
         self.assertIsNone(doit_cmd.get_var('x'))
 
+    def test_cmdline_empty_arg(self):
+        mock_list = Mock()
+        with patch.object(List, "execute", mock_list):
+            cmd_main(['list', ''])
+        self.assertEqual(1, mock_list.call_count)
+        self.assertEqual([''], mock_list.call_args[0][1])
+
     def test_cmdline_vars_not_opts(self):
         mock_run = Mock()
         with patch.object(Run, "execute", mock_run):

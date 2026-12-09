@@ -298,6 +298,14 @@ class TestTaskGeneratorParams(unittest.TestCase):
         task = task_list.pop()
         self.assertEqual(task.doc, 'from_arg')
 
+    def test_args_empty_string(self):
+        'An empty command line argument must not crash task loading.'
+        @task_params([{"name": "fp", "default": "default p", "long": "fp"}])
+        def task_foo(fp):
+            return {'actions': [], 'doc': fp}
+        task_list = load_tasks({'task_foo': task_foo}, args=['', 'foo'])
+        self.assertEqual(task_list.pop().doc, 'default p')
+
     def test_call_api(self):
         'Ensure that a task generator parameter can be set from direct API call'
         @task_params([{"name": "fp", "default": "default p", "long": "fp"}])
