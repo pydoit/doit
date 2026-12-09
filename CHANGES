@@ -26,6 +26,7 @@ Changes
   not multiple times.
 - fix #446: run all selected tasks with ``--single`` without parsing their
   arguments twice; retain selected order and skip their task dependencies.
+- fix: an empty command line argument (e.g. ``doit ""``) no longer crashes with ``IndexError``.
 - fix #362: ``config_changed`` error on non JSON-serializable config now names the task.
 
 
