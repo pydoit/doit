@@ -26,6 +26,7 @@ Changes
   not multiple times.
 - fix #446: run all selected tasks with ``--single`` without parsing their
   arguments twice; retain selected order and skip their task dependencies.
+- fix: passing an empty string as a task argument no longer raises ``IndexError``.
 - fix #362: ``config_changed`` error on non JSON-serializable config now names the task.
 
 
