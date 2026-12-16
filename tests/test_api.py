@@ -4,6 +4,7 @@ import unittest
 import contextlib
 from unittest.mock import patch
 
+from doit import task_params
 from doit.cmd_base import ModuleTaskLoader
 from doit.api import run, run_tasks
 from tests.support import DepfileNameMixin
@@ -22,6 +23,20 @@ class TestRun(DepfileNameMixin, unittest.TestCase):
                 self.assertEqual(0, err.code)
             else:  # pragma: no cover
                 self.fail("SystemExit not raised")
+
+    def test_empty_task_option(self):
+        values = []
+
+        @task_params([{'name': 'opt', 'long': 'opt', 'default': 'default'}])
+        def task_hi(opt):
+            values.append(opt)
+            return {'actions': None}
+
+        argv = ['doit', '--db-file', self.depfile_name, 'hi', '--opt', '']
+        with patch.object(sys, 'argv', argv), self.assertRaises(SystemExit) as err:
+            run(locals())
+        self.assertEqual(0, err.exception.code)
+        self.assertEqual([''], values)
 
 
 def _dodo():

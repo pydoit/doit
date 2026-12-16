@@ -38,6 +38,8 @@ For python-actions the python function must define arguments with the same name 
     abc
     9
 
+Use ``doit py_params -p ""`` to pass an empty string instead of the default value.
+
 Need a list in your python function? Specify an option with ``type``
 set to ``list``.
 
