@@ -346,6 +346,8 @@ To use a completion script you need to `source` it first.
 zsh
 ^^^^^
 
+Dynamic task completion honors ``-f`` (alternate dodo file) and ``-k`` (search parent directories).
+
 zsh completion scripts should be placed in a folder in the "autoload" path.
 
 .. code-block:: sh

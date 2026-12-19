@@ -1,4 +1,7 @@
+import shutil
+import subprocess
 import unittest
+from unittest.mock import patch
 from io import StringIO
 
 from doit.exceptions import InvalidCommand
@@ -131,6 +134,22 @@ class TestCmdCompletionZsh(unittest.TestCase):
         cmd.execute({'shell':'zsh', 'hardcode_tasks': False}, [])
         got = output.getvalue()
         self.assertIn("tabcompletion: generate script", got)
+
+    @unittest.skipUnless(shutil.which("zsh"), "requires zsh")
+    def test_zsh_task_file_options(self):
+        output = StringIO()
+        cmd = CmdFactory(TabCompletion, task_loader=DodoTaskLoader(),
+                         outstream=output, cmds=_make_commands())
+        with patch("sys.argv", ["doit"]):
+            cmd.execute({'shell': 'zsh', 'hardcode_tasks': False}, [])
+        script = """
+            doit() { print -l -- "$@"; }
+            _arguments() { print -l -- "${tasks[@]}"; }
+            words=(doit -k -f 'my tasks.py' '')
+            CURRENT=5
+        """ + output.getvalue()
+        args = subprocess.check_output(['zsh', '-f'], input=script, text=True)
+        self.assertEqual(args.splitlines()[:4], ['list', '-k', '-f', 'my tasks.py'])
 
     def test_hardcoded_tasks(self):
         for loader_class in [FakeLoader2]:
