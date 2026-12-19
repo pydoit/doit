@@ -176,7 +176,6 @@ class TabCompletion(DoitCmdBase):
 
 
     # TODO:
-    # detect correct dodo-file location
     # complete sub-tasks
     # task options
     def _generate_zsh(self, opt_values, pos_args):
@@ -211,7 +210,7 @@ class TabCompletion(DoitCmdBase):
                 '\n'.join(sorted(lines)))
         else:
             tmp_tasks = Template(
-                '''("${(f)$($pt_bin_name list --template '{name}: {doc}')}")''')
+                '''("${(f)$($pt_bin_name list "${task_opts[@]}" --template '{name}: {doc}')}")''')
             template_vars['pt_tasks'] = tmp_tasks.safe_substitute(template_vars)
 
 
@@ -347,6 +346,20 @@ _$pt_bin_name() {
     commands=(
     $pt_cmds
     )
+
+    # Pass dodo file options to list, preserving spaces in filenames.
+    local -a task_opts
+    local i
+    for (( i = 2; i < CURRENT; i++ )); do
+        case "$words[i]" in
+            (-f|--file)
+                (( i + 1 < CURRENT )) && task_opts+=("$words[i]" "$words[i+1]")
+                (( i++ ))
+                ;;
+            (-k|--seek-file|--file=*|-f?*) task_opts+=("$words[i]") ;;
+            (--) break ;;
+        esac
+    done
 
     # split output by lines to create an array
     tasks=$pt_tasks
