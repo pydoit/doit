@@ -169,7 +169,30 @@ def load_tasks(namespace, command_names=(), allow_delayed=False, args=(),
         gen_tasks = generate_tasks(name, ref(**creator_kwargs), ref.__doc__)
         if hasattr(ref, '_task_creator_params'):
             _append_params(gen_tasks, ref._task_creator_params)
-        task_list.extend(gen_tasks)
+        return gen_tasks
+
+    def _regen_with_basename(ref, gen_tasks, creator_kwargs, parser):
+        """Re-run a creator whose tasks are named by 'basename' (#434).
+
+        The basename is only known after the creator runs, so parameters
+        addressed to the basename (on the command line or via task_opts)
+        are missed by the first pass, which is keyed by the creator name.
+        """
+        alt_kwargs = None
+        parents = [t for t in gen_tasks if t.subtask_of is None]
+        if task_opts:
+            for task in parents:
+                if task.name != name and task.name in task_opts:
+                    alt_kwargs = task_opts[task.name]
+                    break
+        if alt_kwargs is None and name not in arg_pos:
+            for task in parents:
+                if task.name != name and task.name in arg_pos:
+                    alt_kwargs, _ = parser.parse(args[arg_pos[task.name] + 1:])
+                    break
+        if alt_kwargs is not None and alt_kwargs != creator_kwargs:
+            return _process_gen(ref, alt_kwargs)
+        return gen_tasks
 
     def _add_delayed(tname, ref, original_delayed, kwargs):
         # Make sure create_after can be used on class methods.
@@ -219,14 +242,18 @@ def load_tasks(namespace, command_names=(), allow_delayed=False, args=(),
             creator_kwargs = {}
 
         if not delayed:  # not a delayed task, just run creator
-            _process_gen(ref, creator_kwargs)
+            gen_tasks = _process_gen(ref, creator_kwargs)
+            if creator_params is not None:
+                gen_tasks = _regen_with_basename(ref, gen_tasks,
+                                                 creator_kwargs, parser)
+            task_list.extend(gen_tasks)
         elif delayed.creates:  # delayed with explicit task basename
             for tname in delayed.creates:
                 _add_delayed(tname, ref, delayed, creator_kwargs)
         elif allow_delayed:  # delayed no explicit name, cmd run
             _add_delayed(name, ref, delayed, creator_kwargs)
         else:  # delayed no explicit name, cmd list (run creator)
-            _process_gen(ref, creator_kwargs)
+            task_list.extend(_process_gen(ref, creator_kwargs))
 
     return task_list
 
