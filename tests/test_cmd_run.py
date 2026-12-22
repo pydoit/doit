@@ -1,3 +1,4 @@
+import pytest
 import os
 import io
 import contextlib
@@ -25,6 +26,15 @@ class TestCmdRun(DependencyFileMixin, DepfileNameMixin, unittest.TestCase):
         self.assertEqual([".  t1", ".  t2", ".  g1.a", ".  g1.b", ".  t3"], got)
 
     @unittest.skipIf(not runner.MRunner.available(), 'MRunner not available')
+    def testNumProcessAuto(self):
+        import os
+        from doit.cmd_run import opt_num_process
+        conv = opt_num_process['type']
+        assert conv('auto') == (os.cpu_count() or 1)
+        assert conv('AUTO') == (os.cpu_count() or 1)
+        assert conv('3') == 3
+        with pytest.raises(ValueError):
+            conv('many')
     def testProcessRunMP(self):
         output = StringIO()
         cmd_run = CmdFactory(Run, backend='dbm', dep_file=self.depfile_name,
