@@ -1,3 +1,4 @@
+import os
 import sys
 import codecs
 
@@ -70,13 +71,21 @@ opt_single = {
 }
 
 
+def _num_process(value):
+    """convert option value to number of processes; 'auto' means one per CPU"""
+    if isinstance(value, str) and value.strip().lower() == 'auto':
+        return os.cpu_count() or 1
+    return int(value)
+
+
 opt_num_process = {
     'name': 'num_process',
     'short': 'n',
     'long': 'process',
-    'type': int,
+    'type': _num_process,
     'default': 0,
-    'help': "number of subprocesses [default: %(default)s]"
+    'help': ("number of subprocesses, use 'auto' for one per CPU "
+             "[default: %(default)s]")
 }
 
 
