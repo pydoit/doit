@@ -394,7 +394,7 @@ class Task:
                 parsed_options, args = taskcmd.parse(args)
                 self.options.update(parsed_options)
 
-            return args
+        return args
 
     def _init_getargs(self):
         """task getargs attribute define implicit task dependencies"""

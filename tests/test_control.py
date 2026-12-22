@@ -105,6 +105,23 @@ class TestTaskControlCmdOptions(unittest.TestCase):
         tc = TaskControl(tasks_sample)
         self.assertEqual(filter_, tc._filter_tasks(filter_))
 
+    def testFilterRepeatedTask(self):
+        tc = TaskControl(_make_tasks_sample())
+        self.assertEqual(['t1', 't1', 't2'],
+                         tc._filter_tasks(['t1', 't1', 't2']))
+
+    def testFilterRepeatedByPattern(self):
+        tc = TaskControl(_make_tasks_sample())
+        self.assertEqual(['t1', 't1', 't2'],
+                         tc._filter_tasks(['t1*', 't1', 't2']))
+
+    def testFilterRepeatedTaskKeepsOptions(self):
+        tc = TaskControl(_make_tasks_sample())
+        self.assertEqual(
+            ['t3', 't3', 't1'],
+            tc._filter_tasks(['t3', '--message', 'x', 't3', 't1']))
+        self.assertEqual('x', tc.tasks['t3'].options['opt1'])
+
     def testFilterTarget(self):
         tasks_sample = _make_tasks_sample()
         tasks = list(tasks_sample)
