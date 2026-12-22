@@ -194,6 +194,7 @@ class CmdAction(BaseAction):
         @return failure:
             - None: if successful
             - TaskError: If subprocess return code is greater than 125
+        or the command cannot be started
             - TaskFailed: If subprocess return code isn't zero (and
         not greater than 125)
         """
@@ -225,14 +226,18 @@ class CmdAction(BaseAction):
                 p_out = p_err = open(os.devnull, "w")
 
         # spawn task process
-        process = subprocess.Popen(
-            action,
-            shell=self.shell,
-            # bufsize=2, # ??? no effect use PYTHONUNBUFFERED instead
-            stdout=p_out,
-            stderr=p_err,
-            env=env,
-            **subprocess_pkwargs)
+        try:
+            process = subprocess.Popen(
+                action,
+                shell=self.shell,
+                # bufsize=2, # ??? no effect use PYTHONUNBUFFERED instead
+                stdout=p_out,
+                stderr=p_err,
+                env=env,
+                **subprocess_pkwargs)
+        except OSError as exc:
+            return TaskError(
+                "Command could not start: '%s'" % (action,), exc)
 
         if capture_io:
             output = StringIO()
