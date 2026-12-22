@@ -531,11 +531,10 @@ class Dependency:
         # save task result md5
         if result_hash is not None:
             self._set(task.name, "result:", result_hash)
-        elif task.result:
-            if isinstance(task.result, dict):
-                self._set(task.name, "result:", task.result)
-            else:
-                self._set(task.name, "result:", get_md5(task.result))
+        elif task.result is None or isinstance(task.result, dict):
+            self._set(task.name, "result:", task.result)
+        else:
+            self._set(task.name, "result:", get_md5(task.result))
 
         # file-dep
         self._set(task.name, 'checker:', self.checker.__class__.__name__)
