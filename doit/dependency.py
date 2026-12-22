@@ -86,11 +86,9 @@ class JsonDB:
 
     def dump(self):
         """save DB content in file"""
-        try:
-            db_file = open(self.name, 'w')
-            db_file.write(self.codec.encode(self._db))
-        finally:
-            db_file.close()
+        content = self.codec.encode(self._db)
+        with open(self.name, 'w') as db_file:
+            db_file.write(content)
 
     def set(self, task_id, dependency, value):
         """Store value in the DB."""
