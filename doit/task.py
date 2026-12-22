@@ -227,7 +227,7 @@ class Task:
         if self.loader and self.loader.task_dep:
             self.task_dep.append(loader.task_dep)
 
-        uptodate = uptodate if uptodate else []
+        uptodate = list(uptodate)
 
         self.getargs = getargs
         if self.getargs:
