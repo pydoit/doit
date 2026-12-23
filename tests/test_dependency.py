@@ -221,6 +221,16 @@ class _DependencyDbTests:
 class TestDependencyDbJson(DependencyTestBase, _DependencyDbTests, unittest.TestCase):
     backend_name = 'json'
 
+    def test_value_not_encodable_keeps_file(self):
+        self.dep_manager._set("taskId_X", "dep_1", "x")
+        self.dep_manager.close()
+        args = (self.dep_manager.db_class, self.dep_manager.name)
+        reopened = Dependency(*args)
+        reopened._set("taskId_X", "dep_1", {1, 2})
+        self.assertRaises(TypeError, reopened.close)
+        self.assertEqual("x", Dependency(*args)._get("taskId_X", "dep_1"))
+
+
 class TestDependencyDbSqlite(DependencyTestBase, _DependencyDbTests, unittest.TestCase):
     backend_name = 'sqlite3'
 
