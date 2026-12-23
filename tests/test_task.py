@@ -275,6 +275,15 @@ class TestTask_Getargs(unittest.TestCase):
                          sorted([t.uptodate[0][0].dep_name,
                                  t.uptodate[1][0].dep_name]))
 
+    def test_uptodate_list_not_modified(self):
+        shared = [True]
+        task.Task('t3', None, uptodate=shared, getargs={'x': ('t1', 'x')})
+        self.assertEqual([True], shared)
+
+    def test_uptodate_tuple(self):
+        t = task.Task('t3', None, uptodate=(True,), getargs={'x': ('t1', 'x')})
+        self.assertEqual(2, len(t.uptodate))
+
     def test_invalid_desc(self):
         getargs = {'x': 't1'}
         self.assertRaises(task.InvalidTask, task.Task,
