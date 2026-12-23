@@ -265,6 +265,19 @@ class _SaveSuccessTests:
         self.dep_manager.save_success(t1)
         self.assertEqual({'d': "result"}, self.dep_manager._get(t1.name, "result:"))
 
+    def test_save_result_replaced_by_empty(self):
+        md5_empty = "d41d8cd98f00b204e9800998ecf8427e"
+        cases = [("result", "", md5_empty), ({'d': 1}, {}, {}),
+                 ("result", None, None)]
+        t1 = Task('t_name', None)
+        for old, new, expected in cases:
+            with self.subTest(new=new):
+                t1.result = old
+                self.dep_manager.save_success(t1)
+                t1.result = new
+                self.dep_manager.save_success(t1)
+                self.assertEqual(expected, self.dep_manager.get_result(t1.name))
+
     def test_save_file_md5(self):
         # create a test dependency file
         filePath = get_abspath("data/dependency1")

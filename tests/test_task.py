@@ -665,6 +665,24 @@ class TestResultDep(DepManagerMixin, unittest.TestCase):
                          self.dep_manager.get_status(
                              tasks['t1'], tasks).status)
 
+    def test_result_changed_to_empty(self):
+        tasks = {
+            't1': task.Task("t1", None,
+                            uptodate=[task.result_dep('t2')]),
+            't2': task.Task("t2", None),
+        }
+        tasks['t2'].result = 'yes'
+        self.dep_manager.save_success(tasks['t2'])
+        self.dep_manager.get_status(tasks['t1'], tasks)
+        tasks['t1'].save_extra_values()
+        self.dep_manager.save_success(tasks['t1'])
+
+        tasks['t2'].result = ''
+        self.dep_manager.save_success(tasks['t2'])
+        self.assertEqual('run',
+                         self.dep_manager.get_status(
+                             tasks['t1'], tasks).status)
+
     def test_group(self):
         tasks = {
             't1': task.Task("t1", None,
