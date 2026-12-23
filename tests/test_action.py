@@ -38,6 +38,13 @@ class TestCmdAction(unittest.TestCase):
         got = my_action.execute()
         self.assertIsNone(got)
 
+    def test_program_not_found(self):
+        my_action = action.CmdAction(['no_such_program_xyz'], shell=False)
+        got = my_action.execute()
+        self.assertIsInstance(got, TaskError)
+        self.assertIn('no_such_program_xyz', got.message)
+        self.assertIn('FileNotFoundError', ''.join(got.traceback))
+
     def test_error(self):
         my_action = action.CmdAction("%s 1 2 3" % PROGRAM)
         got = my_action.execute()

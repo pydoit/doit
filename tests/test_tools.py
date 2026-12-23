@@ -247,6 +247,13 @@ class TestCheckTimestampUnchanged(unittest.TestCase):
 
 
 class TestLongRunning(unittest.TestCase):
+    def test_program_not_found(self):
+        my_action = tools.LongRunning(['no_such_program_xyz'], shell=False)
+        got = my_action.execute()
+        self.assertIsInstance(got, exceptions.TaskError)
+        self.assertIn('no_such_program_xyz', got.message)
+        self.assertIn('FileNotFoundError', ''.join(got.traceback))
+
     def test_success(self):
         TEST_PATH = os.path.join(os.path.dirname(__file__), "..", "tests")
         PROGRAM = "%s %s/sample_process.py" % (executable, TEST_PATH)
@@ -267,6 +274,13 @@ class TestLongRunning(unittest.TestCase):
 
 
 class TestInteractive(unittest.TestCase):
+    def test_program_not_found(self):
+        my_action = tools.Interactive(['no_such_program_xyz'], shell=False)
+        got = my_action.execute()
+        self.assertIsInstance(got, exceptions.TaskError)
+        self.assertIn('no_such_program_xyz', got.message)
+        self.assertIn('FileNotFoundError', ''.join(got.traceback))
+
     def test_fail(self):
         TEST_PATH = os.path.join(os.path.dirname(__file__), "..", "tests")
         PROGRAM = "%s %s/sample_process.py" % (executable, TEST_PATH)

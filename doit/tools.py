@@ -184,13 +184,18 @@ class LongRunning(CmdAction):
     Properties:
 
         * the output is never captured
-        * it is always successful (return code is not used)
+        * it is always successful (return code is not used), unless the
+          command cannot be started
         * "swallow" KeyboardInterrupt
     """
     def execute(self, out=None, err=None):
         action = self.expand_action()
-        process = subprocess.Popen(
-            action, shell=self.shell, stdout=out, stderr=err, **self.pkwargs)
+        try:
+            process = subprocess.Popen(
+                action, shell=self.shell, stdout=out, stderr=err, **self.pkwargs)
+        except OSError as exc:
+            return exceptions.TaskError(
+                "LongRunning command could not start: '%s'" % (action,), exc)
         try:
             process.wait()
         except KeyboardInterrupt:
@@ -208,8 +213,12 @@ class Interactive(CmdAction):
     """
     def execute(self, out=None, err=None):
         action = self.expand_action()
-        process = subprocess.Popen(
-            action, shell=self.shell, stdout=out, stderr=err, **self.pkwargs)
+        try:
+            process = subprocess.Popen(
+                action, shell=self.shell, stdout=out, stderr=err, **self.pkwargs)
+        except OSError as exc:
+            return exceptions.TaskError(
+                "Interactive command could not start: '%s'" % (action,), exc)
         process.wait()
         if process.returncode != 0:
             return exceptions.TaskFailed(
