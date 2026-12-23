@@ -326,6 +326,21 @@ class TestCommand(unittest.TestCase):
         self.assertEqual("no", params['choices'])
         self.assertEqual("yes", params['choicesnodesc'])
 
+    def test_parseListReplacesDefault(self):
+        # values given on the command line replace the default value,
+        # they are not appended to it (#436)
+        cmd = CmdParse([CmdOption({'name': 'items', 'short': 'i',
+                                   'long': 'items', 'type': list,
+                                   'default': ['one', 'two'],
+                                   'help': 'help for items'})])
+        params, args = cmd.parse(['-i', 'three'])
+        self.assertEqual(['three'], params['items'])
+        params, args = cmd.parse(['-i', 'three', '-i', 'four'])
+        self.assertEqual(['three', 'four'], params['items'])
+        # parsing does not modify the default value
+        params, args = cmd.parse([])
+        self.assertEqual(['one', 'two'], params['items'])
+
     def test_parsePositionalArgs(self):
         params, args = self.cmd.parse(['-f','p1','p2', '--sub-arg'])
         self.assertEqual(['p1','p2', '--sub-arg'], args)

@@ -329,7 +329,15 @@ class CmdParse:
             if this.type is bool:
                 params[this.name] = not inverse
             elif this.type is list:
-                params[this.name].append(val)
+                # the first value given replaces the default value (#436),
+                # following values are appended to the given values
+                if isinstance(params, DefaultUpdate) and \
+                        this.name not in params._non_default_keys:
+                    params[this.name] = [val]
+                elif this.name in params:
+                    params[this.name].append(val)
+                else:
+                    params[this.name] = [val]
             else:
                 params[this.name] = this.str2type(val)
 
