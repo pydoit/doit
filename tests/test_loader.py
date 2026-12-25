@@ -332,6 +332,36 @@ class TestTaskGeneratorParams(unittest.TestCase):
         self.assertEqual(foo.name, 'foo')
         self.assertEqual(foo.doc, 'from_arg')
 
+    def test_args_basename(self):
+        'Ensure that a task generator parameter can be set from the command line when the task uses basename (#434).'
+        @task_params([{"name": "fp", "default": "default p", "long": "fp"}])
+        def task_foo(fp):
+            return {
+                'basename': 'other',
+                'actions': [],
+                'doc': fp
+            }
+        args = ['other', '--fp=from_arg']
+        task_list = load_tasks({'task_foo': task_foo}, args=args)
+        task = task_list.pop()
+        self.assertEqual(task.name, 'other')
+        self.assertEqual(task.doc, 'from_arg')
+
+    def test_call_api_basename(self):
+        'Ensure that task_opts keyed by basename reach the task generator (#434).'
+        @task_params([{"name": "fp", "default": "default p", "long": "fp"}])
+        def task_foo(fp):
+            return {
+                'basename': 'other',
+                'actions': [],
+                'doc': fp
+            }
+        task_opts = {'other': {'fp': 'from_api'}}
+        task_list = load_tasks({'task_foo': task_foo}, task_opts=task_opts)
+        task = task_list.pop()
+        self.assertEqual(task.name, 'other')
+        self.assertEqual(task.doc, 'from_api')
+
     def test_config(self):
         @task_params([{"name": "fp", "default": "default p", "long": "fp"}])
         def task_foo(fp):
