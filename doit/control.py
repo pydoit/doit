@@ -476,6 +476,8 @@ class TaskDispatcher:
                     if not nt.loader:
                         nt.loader = DelayedLoaded
                     self.tasks[nt.name] = nt
+                for nt in new_tasks:
+                    self._expand_wild_deps(nt, nt.wild_dep)
             # check itself for implicit dep (used by regex_target)
             TaskControl.add_implicit_task_dep(
                 self.targets, this_task, this_task.file_dep)
@@ -587,12 +589,25 @@ class TaskDispatcher:
                 self.waiting.remove(waiting_node)
 
 
+    def _expand_wild_deps(self, task, patterns):
+        """expand wildcard task_dep patterns into task.task_dep"""
+        for pattern in patterns:
+            for t_name in self.tasks:
+                if t_name.startswith('_regex_target'):
+                    continue
+                if (fnmatch.fnmatch(t_name, pattern)
+                        and t_name not in task.task_dep):
+                    task.task_dep.append(t_name)
+
     def _process_calc_dep_results(self, node, waiting_node):
         # refresh this task dependencies with values got from calc_dep
         values = node.task.values
         len_task_deps = len(waiting_node.task.task_dep)
+        len_wild_deps = len(waiting_node.task.wild_dep)
         old_calc_dep = waiting_node.task.calc_dep.copy()
         waiting_node.task.update_deps(values)
+        self._expand_wild_deps(
+            waiting_node.task, waiting_node.task.wild_dep[len_wild_deps:])
         TaskControl.add_implicit_task_dep(
             self.targets, waiting_node.task,
             values.get('file_dep', []))
