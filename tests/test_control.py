@@ -435,6 +435,81 @@ class TestTaskDispatcher_add_task(unittest.TestCase):
         td._update_waiting(n3)
         self.assertEqual(tasks['t1'], n1.step())
 
+    def test_calc_dep_wildcard_task_dep(self):
+        def calc_wild():
+            return {'task_dep': ['sub:*']}
+        tasks = {'t1': Task('t1', None, calc_dep=['t2']),
+                 't2': Task('t2', [calc_wild]),
+                 'sub:a': Task('sub:a', None),
+                 'sub:b': Task('sub:b', None),
+                 'other': Task('other', None)}
+        td = TaskDispatcher(tasks, {}, None)
+        n1 = td._gen_node(None, 't1')
+        n2 = n1.step()
+        self.assertEqual(tasks['t2'], n2.task)
+        self.assertEqual('wait', n1.step())
+        tasks['t2'].execute(Stream(0))
+        n2.run_status = 'done'
+        td._update_waiting(n2)
+        na = n1.step()
+        self.assertEqual(tasks['sub:a'], na.task)
+        nb = n1.step()
+        self.assertEqual(tasks['sub:b'], nb.task)
+        self.assertEqual(['sub:a', 'sub:b'], tasks['t1'].task_dep)
+        self.assertEqual('wait', n1.step())
+        na.run_status = 'done'
+        td._update_waiting(na)
+        nb.run_status = 'done'
+        td._update_waiting(nb)
+        self.assertEqual(tasks['t1'], n1.step())
+
+    def test_calc_dep_already_executed_wildcard_task_dep(self):
+        tasks = {'t1': Task('t1', None, calc_dep=['t2']),
+                 't2': Task('t2', None),
+                 'sub:a': Task('sub:a', None),
+                 'sub:b': Task('sub:b', None)}
+        td = TaskDispatcher(tasks, {}, None)
+        n1 = td._gen_node(None, 't1')
+        n2 = td._gen_node(None, 't2')
+        n2.run_status = 'done'
+        n2.task.values = {'task_dep': ['sub:*']}
+        self.assertEqual('sub:a', n1.step().task.name)
+        self.assertEqual('sub:b', n1.step().task.name)
+        self.assertEqual(['sub:a', 'sub:b'], tasks['t1'].task_dep)
+
+    def test_calc_dep_wildcard_no_duplicates_or_reexpansion(self):
+        tasks = [Task('t1', None, task_dep=['init:*', 'sub:a'],
+                      calc_dep=['t2']),
+                 Task('t2', None),
+                 Task('init:1', None),
+                 Task('sub:a', None),
+                 Task('sub:b', None)]
+        control = TaskControl(tasks)
+        control.process(['t1'])
+        td = control.task_dispatcher()
+        n1 = td._gen_node(None, 't1')
+        n2 = n1.step()
+        self.assertEqual('t2', n2.task.name)
+        self.assertEqual('sub:a', n1.step().task.name)
+        self.assertEqual('init:1', n1.step().task.name)
+        self.assertEqual('wait', n1.step())
+        td.waiting.add(n1)
+        n2.task.values = {'task_dep': ['sub:*', 'nope:*']}
+        n2.run_status = 'done'
+        td._update_waiting(n2)
+        self.assertEqual(['sub:a', 'init:1', 'sub:b'], tasks[0].task_dep)
+        self.assertEqual(['sub:b'], n1.task_dep)
+
+    def test_calc_dep_wildcard_self_cycle(self):
+        tasks = {'t1': Task('t1', None, calc_dep=['t2']),
+                 't2': Task('t2', None)}
+        td = TaskDispatcher(tasks, {}, None)
+        n1 = td._gen_node(None, 't1')
+        n2 = td._gen_node(None, 't2')
+        n2.run_status = 'done'
+        n2.task.values = {'task_dep': ['t*']}
+        self.assertRaises(InvalidDodoFile, n1.step)
+
     def test_calc_dep_already_executed(self):
         tasks = {'t1': Task('t1', None, calc_dep=['t2']),
                  't2': Task('t2', None),
@@ -809,3 +884,91 @@ class TestTaskDispatcher_dispatcher_generator(unittest.TestCase):
         nt0 = gen.send(nt1)
         self.assertEqual(nt0.task.name, "t0")
         self.assertRaises(StopIteration, next, gen)
+
+    def test_calc_dep_wildcard_end_to_end(self):
+        def calc():
+            return {'task_dep': ['sub:*']}
+
+        tasks = [Task('t1', None, calc_dep=['calc']),
+                 Task('calc', [calc]),
+                 Task('sub:a', None),
+                 Task('sub:b', None),
+                 Task('other', None)]
+        control = TaskControl(tasks)
+        control.process(['t1'])
+        gen = control.task_dispatcher().generator
+
+        n_calc = next(gen)
+        self.assertEqual('calc', n_calc.task.name)
+        n_calc.task.execute(Stream(0))
+        n_calc.run_status = 'done'
+        n_a = gen.send(n_calc)
+        self.assertEqual('sub:a', n_a.task.name)
+        n_a.run_status = 'done'
+        n_b = gen.send(n_a)
+        self.assertEqual('sub:b', n_b.task.name)
+        n_b.run_status = 'done'
+        n_t1 = gen.send(n_b)
+        self.assertEqual('t1', n_t1.task.name)
+        self.assertRaises(StopIteration, gen.send, n_t1)
+
+    def test_delayed_creation_wildcard_task_dep(self):
+        def creator():
+            yield {'name': 'foo1', 'actions': None,
+                   'task_dep': ['pre_*', 't1:foo2*']}
+            yield {'name': 'foo2', 'actions': None}
+
+        delayed_loader = DelayedLoader(creator, executed='t2')
+        tasks = [Task('t1', None, loader=delayed_loader),
+                 Task('t2', None),
+                 Task('pre_a', None),
+                 Task('pre_b', None),
+                 Task('other', None)]
+
+        control = TaskControl(tasks)
+        control.process(['t1'])
+        gen = control.task_dispatcher().generator
+
+        nt2 = next(gen)
+        self.assertEqual('t2', nt2.task.name)
+        nt2.run_status = 'done'
+
+        nf2 = gen.send(nt2)
+        self.assertEqual('t1:foo2', nf2.task.name)
+        nf2.run_status = 'done'
+        n_pre_a = gen.send(nf2)
+        self.assertEqual('pre_a', n_pre_a.task.name)
+        n_pre_a.run_status = 'done'
+        n_pre_b = gen.send(n_pre_a)
+        self.assertEqual('pre_b', n_pre_b.task.name)
+        n_pre_b.run_status = 'done'
+        nf1 = gen.send(n_pre_b)
+        self.assertEqual('t1:foo1', nf1.task.name)
+        self.assertEqual(['pre_a', 'pre_b', 't1:foo2'], nf1.task.task_dep)
+        nf1.run_status = 'done'
+        nt1 = gen.send(nf1)
+        self.assertEqual('t1', nt1.task.name)
+        self.assertRaises(StopIteration, gen.send, nt1)
+
+    def test_delayed_creation_wildcard_skips_regex_placeholder(self):
+        def creator():
+            yield Task('foo', None, targets=['tgt1'], task_dep=['_*'])
+
+        delayed_loader = DelayedLoader(creator, target_regex='tgt.*')
+        tasks = [Task('t1', None, loader=delayed_loader),
+                 Task('_helper', None)]
+
+        control = TaskControl(tasks)
+        control.process(['tgt1'])
+        gen = control.task_dispatcher().generator
+
+        n_helper = next(gen)
+        self.assertEqual('_helper', n_helper.task.name)
+        n_helper.run_status = 'done'
+        n_foo = gen.send(n_helper)
+        self.assertEqual('foo', n_foo.task.name)
+        self.assertEqual(['_helper'], n_foo.task.task_dep)
+        n_foo.run_status = 'done'
+        n_regex = gen.send(n_foo)
+        self.assertEqual('_regex_target_tgt1:t1', n_regex.task.name)
+        self.assertRaises(StopIteration, gen.send, n_regex)
