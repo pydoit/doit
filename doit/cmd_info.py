@@ -16,6 +16,15 @@ opt_hide_status = {
 }
 
 
+opt_show_actions = {
+    'name': 'show_actions',
+    'long': 'actions',
+    'type': bool,
+    'default': False,
+    'help': 'Show task actions without running them.'
+}
+
+
 class Info(DoitCmdBase):
     """command doit info"""
 
@@ -23,9 +32,9 @@ class Info(DoitCmdBase):
     doc_usage = "TASK"
     doc_description = None
 
-    cmd_options = (opt_hide_status, )
+    cmd_options = (opt_hide_status, opt_show_actions)
 
-    def _execute(self, pos_args, hide_status=False):
+    def _execute(self, pos_args, hide_status=False, show_actions=False):
         if len(pos_args) != 1:
             msg = ('`info` failed, must select *one* task.'
                    '\nCheck `{} help info`.'.format(self.bin_name))
@@ -52,6 +61,9 @@ class Info(DoitCmdBase):
             ('watch', 'list'),
             ('meta', 'dict')
         )
+
+        if show_actions:
+            task_attrs += (('actions', 'list'),)
 
         self.outstream.write('\n{}\n'.format(task.name))
         if task.doc:

@@ -86,6 +86,9 @@ You can check a task meta-data using the *info* command.
 This might be useful when have some complex code generating
 the task meta-data.
 
+Use ``doit info --actions link`` to list the actions defined for ``link``
+without executing them.
+
 .. code-block:: console
 
     $ doit info link
