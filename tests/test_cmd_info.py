@@ -24,6 +24,16 @@ class TestCmdInfo(DepManagerMixin, unittest.TestCase):
         self.assertIn("getargs    : {'a': ('x', 'y')}", output.getvalue())
         self.assertIn("meta       : {'a': ['b', 'c']}", output.getvalue())
 
+    def test_info_actions(self):
+        output = StringIO()
+        task = Task("t1", ["echo first", "echo second"])
+        cmd = CmdFactory(Info, outstream=output,
+                         dep_file=self.dep_manager.name, task_list=[task])
+        cmd._execute(["t1"], hide_status=True)
+        self.assertNotIn("echo", output.getvalue())
+        cmd._execute(["t1"], hide_status=True, show_actions=True)
+        self.assertIn(" - Cmd: echo first\n - Cmd: echo second\n", output.getvalue())
+
     def test_invalid_command_args(self):
         output = StringIO()
         task = Task("t1", [], file_dep=['tests/data/dependency1'])
