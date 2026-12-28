@@ -192,6 +192,28 @@ with positional arguments *after* optional arguments.
    `task1` not as another task name.
 
 
+Testing a command with positional arguments
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Reading ``CmdAction.action`` calls the command builder immediately.
+A standalone action has no task to supply the positional arguments.
+To check the command without running it, let ``TaskControl`` parse the
+arguments first, then inspect the generated command::
+
+    from doit.action import CmdAction
+    from doit.control import TaskControl
+    from doit.task import Task
+
+    def task_echo():
+        def command(words):
+            return ['echo', *words]
+
+        return {'actions': [CmdAction(command)], 'pos_arg': 'words'}
+
+    def test_echo():
+        task = Task('echo', **task_echo())
+        TaskControl([task]).process(['echo', 'foo', 'bar'])
+        assert task.actions[0].action == ['echo', 'foo', 'bar']
 
 
 .. _command line variables:
