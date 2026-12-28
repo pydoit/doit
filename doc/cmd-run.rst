@@ -283,9 +283,11 @@ You can also execute in parallel using threads by specifying the option
 
 .. warning::
 
-   On Windows, due to some limitations on how `multiprocess` works,
-   there are stricter requirements for task properties being picklable than
-   other platforms.
+   Process workers on macOS and Windows start with Python's ``spawn``
+   method. Task properties must be picklable. Define Python actions at
+   module scope, since a function defined inside a task creator cannot be
+   pickled by name. If an action needs to remain a closure, use
+   ``doit -n 3 -P thread`` to run it with threads.
 
 
 .. _reporter:
