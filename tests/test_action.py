@@ -247,6 +247,15 @@ class TestCmdExpandAction(unittest.TestCase):
         got = my_action.out.strip()
         self.assertEqual("hi there", got)
 
+    def test_callable_with_task_pos_arg(self):
+        def command(words):
+            return ['echo', *words]
+
+        task = Task('echo', [action.CmdAction(command)], pos_arg='words')
+        task.init_options()
+        task.pos_arg_val = ['one argument', 'two']
+        self.assertEqual(['echo', 'one argument', 'two'], task.actions[0].action)
+
     def test_task_pos_arg_None(self):
         # pos_arg_val is None when the task is not specified from
         # command line but executed because it is a task_dep
