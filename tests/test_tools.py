@@ -36,6 +36,26 @@ class TestTitleWithActions(unittest.TestCase):
         t = task.Task("MyName", ["MyAction"], title=tools.title_with_actions)
         self.assertEqual("MyName => Cmd: MyAction", t.title())
 
+    def test_actions_expand_params(self):
+        params = [{'name': 'myparam', 'short': 'p', 'long': 'myparam',
+                   'default': 'param_default'}]
+        t = task.Task("MyName", ["echo myparam is %(myparam)s"],
+                      params=params, title=tools.title_with_actions)
+        t.init_options()
+        self.assertEqual("MyName => Cmd: echo myparam is param_default",
+                         t.title())
+
+    def test_actions_list(self):
+        t = task.Task("MyName", [["echo", "hi"]],
+                      title=tools.title_with_actions)
+        self.assertEqual("MyName => Cmd: echo hi", t.title())
+
+    def test_actions_unexpandable_falls_back(self):
+        t = task.Task("MyName", ["echo %(changed)s"],
+                      title=tools.title_with_actions)
+        t.init_options()
+        self.assertEqual("MyName => Cmd: echo %(changed)s", t.title())
+
     def test_group(self):
         t = task.Task("MyName", None, file_dep=['file_foo'],
                       task_dep=['t1', 't2'], title=tools.title_with_actions)

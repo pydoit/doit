@@ -21,10 +21,25 @@ def create_folder(dir_path):
 
 
 # title
+def _action_title(action):
+    if isinstance(action, CmdAction):
+        try:
+            expanded = action.expand_action()
+        except Exception:
+            # Expansion may not be possible yet (e.g. %(changed)s before
+            # get_status()); a title must never crash the run.
+            pass
+        else:
+            if isinstance(expanded, list):
+                expanded = " ".join(expanded)
+            return "Cmd: %s" % expanded
+    return str(action)
+
+
 def title_with_actions(task):
     """return task name task actions"""
     if task.actions:
-        title = "\n\t".join([str(action) for action in task.actions])
+        title = "\n\t".join([_action_title(action) for action in task.actions])
     # A task that contains no actions at all
     # is used as group task
     else:
